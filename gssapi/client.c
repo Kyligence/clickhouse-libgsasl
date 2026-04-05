@@ -95,10 +95,12 @@ _gsasl_gssapi_client_step (Gsasl_session * sctx,
       service = gsasl_property_get (sctx, GSASL_SERVICE);
       if (!service)
 	return GSASL_NO_SERVICE;
+      fprintf(stderr, "gssapi: service=%s\n", service);
 
       hostname = gsasl_property_get (sctx, GSASL_HOSTNAME);
       if (!hostname)
 	return GSASL_NO_HOSTNAME;
+      fprintf(stderr, "gssapi: hostname=%s\n", hostname);
 
 	  principal = gsasl_property_get (sctx, GSASL_GSSAPI_DISPLAY_NAME);
       /* FIXME: Use asprintf. */
@@ -114,6 +116,7 @@ _gsasl_gssapi_client_step (Gsasl_session * sctx,
           maj_stat = gss_import_name (&min_stat, &bufdesc,
                       GSS_C_NT_HOSTBASED_SERVICE,
                       &state->service);
+          fprintf(stderr, "gssapi: !p - bufdesc.length=%d, bufdesc.value=%s, maj_stat=%d\n", bufdesc.length, bufdesc.value, maj_stat);
           free (bufdesc.value);
           if (GSS_ERROR (maj_stat))
                return GSASL_GSSAPI_IMPORT_NAME_ERROR;
@@ -128,6 +131,7 @@ _gsasl_gssapi_client_step (Gsasl_session * sctx,
           maj_stat = gss_import_name (&min_stat, &bufdesc,
                       GSS_C_NT_USER_NAME,
                       &state->service);
+          fprintf(stderr, "gssapi: p - bufdesc.length=%d, bufdesc.value=%s, maj_stat=%d\n", bufdesc.length, bufdesc.value, maj_stat);
           free (bufdesc.value);
           if (GSS_ERROR (maj_stat))
                return GSASL_GSSAPI_IMPORT_NAME_ERROR;
@@ -145,6 +149,18 @@ _gsasl_gssapi_client_step (Gsasl_session * sctx,
     case 0:
       bufdesc2.length = 0;
       bufdesc2.value = NULL;
+      if (buf && buf->value)
+      {
+          fprintf(stderr, "gssapi start gss_init_sec_context: min_stat=%d, buf->length=%d, buf->value=", min_stat, buf->length);
+          for (int i = 0; i < buf->length; i++) {
+              fprintf(stderr, "%02x ", (unsigned char)(((char *)buf->value)[i]));
+          }
+          fprintf(stderr, "\n");
+      }
+      else
+      {
+          fprintf(stderr, "gssapi start gss_init_sec_context: min_stat=%d\n", min_stat);
+      }
       maj_stat = gss_init_sec_context (&min_stat,
 				       GSS_C_NO_CREDENTIAL,
 				       &state->context,
@@ -158,6 +174,18 @@ _gsasl_gssapi_client_step (Gsasl_session * sctx,
 				       0,
 				       GSS_C_NO_CHANNEL_BINDINGS,
 				       buf, NULL, &bufdesc2, NULL, NULL);
+      if (bufdesc2.value)
+      {
+          fprintf(stderr, "gssapi end gss_init_sec_context: min_stat=%d, bufdesc2.length=%d, state->step=%d, return %d, bufdesc2.value=", min_stat, bufdesc2.length, state->step, maj_stat);
+          for (int i = 0; i < bufdesc2.length; i++) {
+              fprintf(stderr, "%02x ", (unsigned char)(((char *)bufdesc2.value)[i]));
+          }
+          fprintf(stderr, "\n");
+      }
+      else
+      {
+          fprintf(stderr, "gssapi end gss_init_sec_context: min_stat=%d, state->step=%d, return %d\n", min_stat, state->step, maj_stat);
+      }
       if (maj_stat != GSS_S_COMPLETE && maj_stat != GSS_S_CONTINUE_NEEDED)
 	return GSASL_GSSAPI_INIT_SEC_CONTEXT_ERROR;
 
